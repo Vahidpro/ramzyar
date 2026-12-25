@@ -31,9 +31,8 @@ class OtpRepositoryImpl(
         otpDao.purgeExpired(now)
 
         val dedupeSinceMillis = (otp.receivedAtMillis - DEDUPE_WINDOW_MILLIS).coerceAtLeast(0L)
-        val existing = otpDao.findRecentDuplicate(
+        val existing = otpDao.findRecentDuplicateByCode(
             code = otp.code,
-            sender = otp.sender,
             sinceMillis = dedupeSinceMillis
         )
         if (existing != null) {
@@ -43,6 +42,15 @@ class OtpRepositoryImpl(
         val retainUntilMillis = otp.receivedAtMillis + ttl.durationMillis
         return otpDao.insert(otp.toEntity(retainUntilMillis = retainUntilMillis))
     }
+
+    override suspend fun isRecentDuplicate(code: String, nowMillis: Long): Boolean {
+        if (code.isBlank()) return false
+        val cutoff = (nowMillis - DEDUPE_WINDOW_MILLIS).coerceAtLeast(0L)
+        return otpDao.findRecentDuplicateByCode(code = code, sinceMillis = cutoff) != null
+    }
+
+    override suspend fun getLatestActiveOtp(nowMillis: Long): OtpMessage? =
+        otpDao.getLatestActive(nowMillis)?.toDomain()
 
     override suspend fun markCopied(id: Long) {
         if (id <= 0L) return

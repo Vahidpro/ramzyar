@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 data class PermissionState(
@@ -15,6 +16,7 @@ data class PermissionState(
     val hasReadSms: Boolean = false,
     val hasOverlay: Boolean = false,
     val hasNotifications: Boolean = true,
+    val hasNotificationListener: Boolean = false,
     val isBatteryUnrestricted: Boolean = false
 ) {
     val hasSmsAccess: Boolean get() = hasReceiveSms
@@ -46,6 +48,8 @@ object PermissionChecker {
             true
         }
 
+        val notifListener = hasNotificationListenerAccess(context)
+
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val batteryUnrestricted = powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: false
 
@@ -54,15 +58,25 @@ object PermissionChecker {
             hasReadSms = readSms,
             hasOverlay = overlay,
             hasNotifications = notifications,
+            hasNotificationListener = notifListener,
             isBatteryUnrestricted = batteryUnrestricted
         )
     }
+
+    fun hasNotificationListenerAccess(context: Context): Boolean = runCatching {
+        NotificationManagerCompat.getEnabledListenerPackages(context)
+            .contains(context.packageName)
+    }.getOrDefault(false)
 
     fun createOverlaySettingsIntent(context: Context): Intent =
         Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             Uri.parse("package:${context.packageName}")
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun createNotificationListenerSettingsIntent(): Intent =
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun createBatterySettingsIntent(context: Context): Intent {
         val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)

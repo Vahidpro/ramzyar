@@ -13,6 +13,7 @@ hilt = "2.55"
 hiltNavigationCompose = "1.2.0"
 room = "2.6.1"
 datastore = "1.1.2"
+biometric = "1.1.0"
 junit = "4.13.2"
 kotlinxCoroutinesTest = "1.9.0"
 
@@ -46,6 +47,7 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 
 datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 

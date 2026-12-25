@@ -9,6 +9,7 @@ import ir.ramzyar.core.data.settings.SettingsRepository
 import ir.ramzyar.core.model.AppLanguage
 import ir.ramzyar.core.model.AppSettings
 import ir.ramzyar.core.model.HistoryTtl
+import ir.ramzyar.core.model.OverlayPosition
 import ir.ramzyar.core.model.ThemeMode
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,9 +75,39 @@ class SettingsViewModel @Inject constructor(
 
     fun setOverlayDuration(seconds: Int) = update { it.copy(overlayDurationSeconds = seconds) }
 
+    fun setOverlayPosition(position: OverlayPosition) = update { it.copy(overlayPosition = position) }
+
     fun setShowTransactionAmount(enabled: Boolean) = update { it.copy(showTransactionAmount = enabled) }
 
     fun setNotificationFallback(enabled: Boolean) = update { it.copy(notificationFallbackEnabled = enabled) }
+
+    fun setNotificationListenerEnabled(enabled: Boolean) =
+        update { it.copy(notificationListenerEnabled = enabled) }
+
+    fun setSecurityGuardEnabled(enabled: Boolean) =
+        update { it.copy(securityGuardEnabled = enabled) }
+
+    fun setHighAmountThresholdToman(toman: Long) =
+        update { it.copy(highAmountThresholdToman = toman.coerceAtLeast(0L)) }
+
+    fun setQuietHoursEnabled(enabled: Boolean) =
+        update { it.copy(quietHoursEnabled = enabled) }
+
+    fun setQuietStartMinute(minute: Int) =
+        update { it.copy(quietStartMinute = ((minute % 1440) + 1440) % 1440) }
+
+    fun setQuietEndMinute(minute: Int) =
+        update { it.copy(quietEndMinute = ((minute % 1440) + 1440) % 1440) }
+
+    fun setBiometricLockEnabled(enabled: Boolean) =
+        update { it.copy(biometricLockEnabled = enabled) }
+
+    fun setMaskCodesInHistory(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updateSettings { it.copy(maskCodesInHistory = enabled) }
+            coordinator.notifyWidgetChanged()
+        }
+    }
 
     fun setHistoryTtl(ttl: HistoryTtl) = update { it.copy(historyTtl = ttl) }
 
@@ -84,11 +115,17 @@ class SettingsViewModel @Inject constructor(
 
     fun setDynamicColor(enabled: Boolean) = update { it.copy(dynamicColorEnabled = enabled) }
 
-    fun setLanguage(language: AppLanguage) = update { it.copy(language = language) }
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            settingsRepository.updateSettings { it.copy(language = language) }
+            coordinator.notifyWidgetChanged()
+        }
+    }
 
     fun clearHistory() {
         viewModelScope.launch {
             otpRepository.clearAll()
+            coordinator.notifyWidgetChanged()
             _simulatorFeedback.emit(SimulatorFeedback.HistoryCleared)
         }
     }
@@ -137,6 +174,13 @@ class SettingsViewModel @Inject constructor(
                 labelEn = "Mellat",
                 sender = "BankMellat",
                 body = "بانک ملت\nرمز پویا: ۴۸۲۹۱۶\nمبلغ: ۲۵۰,۰۰۰ ریال\nکارت: ۶۱۰۴-****-۸۸۴۱\nمدت اعتبار: ۲ دقیقه"
+            ),
+            SampleSmsPreset(
+                id = "transfer",
+                labelFa = "انتقال وجه",
+                labelEn = "Transfer",
+                sender = "BankMellat",
+                body = "بانک ملت\nرمز پویا جهت انتقال وجه کارت به کارت: ۶۱۹۴۸۲\nمبلغ: ۸۵,۰۰۰,۰۰۰ ریال\nمدت اعتبار: ۲ دقیقه"
             ),
             SampleSmsPreset(
                 id = "blubank",

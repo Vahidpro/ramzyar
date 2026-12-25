@@ -9,10 +9,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import ir.ramzyar.core.data.clipboard.ClipboardHelper
 import ir.ramzyar.core.data.clipboard.ClipboardManagerHelper
+import ir.ramzyar.core.data.local.CustomRuleDao
+import ir.ramzyar.core.data.local.IgnoredSenderDao
 import ir.ramzyar.core.data.local.OtpDao
 import ir.ramzyar.core.data.local.RamzyarDatabase
 import ir.ramzyar.core.data.repository.OtpRepository
 import ir.ramzyar.core.data.repository.OtpRepositoryImpl
+import ir.ramzyar.core.data.repository.RuleRepository
+import ir.ramzyar.core.data.repository.RuleRepositoryImpl
 import ir.ramzyar.core.data.settings.SettingsRepository
 import ir.ramzyar.core.data.settings.SettingsRepositoryImpl
 import ir.ramzyar.core.data.settings.ramzyarSettingsDataStore
@@ -46,11 +50,23 @@ object DataModule {
         context,
         RamzyarDatabase::class.java,
         RamzyarDatabase.DATABASE_NAME
-    ).fallbackToDestructiveMigration().build()
+    )
+        .addMigrations(RamzyarDatabase.MIGRATION_1_2)
+        .fallbackToDestructiveMigration()
+        .build()
 
     @Provides
     @Singleton
     fun provideOtpDao(database: RamzyarDatabase): OtpDao = database.otpDao()
+
+    @Provides
+    @Singleton
+    fun provideCustomRuleDao(database: RamzyarDatabase): CustomRuleDao = database.customRuleDao()
+
+    @Provides
+    @Singleton
+    fun provideIgnoredSenderDao(database: RamzyarDatabase): IgnoredSenderDao =
+        database.ignoredSenderDao()
 
     @Provides
     @Singleton
@@ -59,6 +75,13 @@ object DataModule {
     @Provides
     @Singleton
     fun provideOtpRepository(otpDao: OtpDao): OtpRepository = OtpRepositoryImpl(otpDao)
+
+    @Provides
+    @Singleton
+    fun provideRuleRepository(
+        customRuleDao: CustomRuleDao,
+        ignoredSenderDao: IgnoredSenderDao
+    ): RuleRepository = RuleRepositoryImpl(customRuleDao, ignoredSenderDao)
 
     @Provides
     @Singleton

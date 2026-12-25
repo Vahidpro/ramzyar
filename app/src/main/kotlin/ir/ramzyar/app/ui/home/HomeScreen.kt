@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,10 +40,14 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -65,6 +67,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -81,8 +84,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -161,6 +166,7 @@ fun HomeScreen(
                 }
                 HomeEvent.HistoryCleared -> currentStrings.historyClearedToast
                 is HomeEvent.SimulatedResult -> currentStrings.simulatorSuccessToast(event.code)
+                is HomeEvent.SenderIgnored -> currentStrings.senderIgnoredToast(event.sender)
             }
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(
@@ -194,6 +200,7 @@ fun HomeScreen(
             HomeTopBar(
                 strings = strings,
                 isActive = permissionState.isReadyForCoreUse,
+                isPaused = uiState.settings.isPaused,
                 onOpenSettings = onOpenSettings
             )
         }
@@ -210,6 +217,15 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (uiState.settings.isPaused) {
+                item(key = "paused_banner") {
+                    PausedBannerCard(
+                        strings = strings,
+                        onResume = viewModel::onResumeProtection
+                    )
+                }
+            }
+
             if (!permissionState.isFullyConfigured) {
                 item(key = "setup_card") {
                     SetupChecklistCard(
@@ -320,9 +336,12 @@ fun HomeScreen(
                         language = uiState.settings.language,
                         strings = strings,
                         showAmount = uiState.settings.showTransactionAmount,
+                        showRiskWarning = uiState.settings.securityGuardEnabled,
+                        maskCodes = uiState.settings.maskCodesInHistory,
                         isJustCopied = uiState.copiedOtpId == otp.id,
                         nowMillis = nowMillis,
                         onCopy = { viewModel.onCopyOtp(otp) },
+                        onIgnoreSender = { viewModel.onIgnoreSender(otp) },
                         onDelete = { viewModel.onDeleteOtp(otp.id) },
                         modifier = Modifier.animateItem()
                     )
@@ -340,9 +359,35 @@ fun HomeScreen(
 private fun HomeTopBar(
     strings: AppStrings,
     isActive: Boolean,
+    isPaused: Boolean,
     onOpenSettings: () -> Unit
 ) {
     val semanticColors = RamzyarThemeDefaults.semanticColors
+
+    val statusText: String
+    val statusContainer: Color
+    val statusContent: Color
+    val statusIcon: ImageVector
+    when {
+        !isActive -> {
+            statusText = strings.statusNeedsSetup
+            statusContainer = semanticColors.warningContainer
+            statusContent = semanticColors.onWarningContainer
+            statusIcon = Icons.Rounded.WarningAmber
+        }
+        isPaused -> {
+            statusText = strings.statusPaused
+            statusContainer = semanticColors.warningContainer
+            statusContent = semanticColors.onWarningContainer
+            statusIcon = Icons.Rounded.PauseCircle
+        }
+        else -> {
+            statusText = strings.statusActive
+            statusContainer = semanticColors.successContainer
+            statusContent = semanticColors.onSuccessContainer
+            statusIcon = Icons.Rounded.CheckCircle
+        }
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.background,
@@ -381,22 +426,10 @@ private fun HomeTopBar(
                 }
 
                 StatusPill(
-                    text = if (isActive) strings.statusActive else strings.statusNeedsSetup,
-                    containerColor = if (isActive) {
-                        semanticColors.successContainer
-                    } else {
-                        semanticColors.warningContainer
-                    },
-                    contentColor = if (isActive) {
-                        semanticColors.onSuccessContainer
-                    } else {
-                        semanticColors.onWarningContainer
-                    },
-                    icon = if (isActive) {
-                        Icons.Rounded.CheckCircle
-                    } else {
-                        Icons.Rounded.WarningAmber
-                    }
+                    text = statusText,
+                    containerColor = statusContainer,
+                    contentColor = statusContent,
+                    icon = statusIcon
                 )
             }
 
@@ -414,6 +447,71 @@ private fun HomeTopBar(
                     imageVector = Icons.Rounded.Settings,
                     contentDescription = strings.settingsContentDesc,
                     modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PausedBannerCard(
+    strings: AppStrings,
+    onResume: () -> Unit
+) {
+    val semanticColors = RamzyarThemeDefaults.semanticColors
+
+    RamzyarCard(
+        containerColor = semanticColors.warningContainer.copy(alpha = 0.72f),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(semanticColors.warning.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PauseCircle,
+                    contentDescription = null,
+                    tint = semanticColors.onWarningContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = strings.pausedBannerTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = semanticColors.onWarningContainer
+                )
+                Text(
+                    text = strings.pausedBannerDesc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = semanticColors.onWarningContainer.copy(alpha = 0.85f)
+                )
+            }
+
+            FilledTonalButton(
+                onClick = onResume,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    contentColor = semanticColors.onWarningContainer
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = strings.resumeAction,
+                    style = MaterialTheme.typography.labelLarge
                 )
             }
         }
@@ -689,13 +787,12 @@ private fun QuickActionRow(
             )
         }
 
-        OutlinedButton(
+        FilledTonalButton(
             onClick = onScanInbox,
             enabled = !isScanningInbox,
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = ButtonDefaults.outlinedButtonColors(
+            colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ),
@@ -731,9 +828,12 @@ private fun OtpHistoryCard(
     language: AppLanguage,
     strings: AppStrings,
     showAmount: Boolean,
+    showRiskWarning: Boolean,
+    maskCodes: Boolean,
     isJustCopied: Boolean,
     nowMillis: Long,
     onCopy: () -> Unit,
+    onIgnoreSender: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -743,10 +843,18 @@ private fun OtpHistoryCard(
     val totalDurationMillis = (otp.expiresAtMillis - otp.receivedAtMillis).coerceAtLeast(1L)
     val progress = (remainingMillis.toFloat() / totalDurationMillis.toFloat()).coerceIn(0f, 1f)
 
+    var isRevealed by remember(otp.id, maskCodes) { mutableStateOf(false) }
+    val shouldMask = maskCodes && !isRevealed
+    val riskWarning = if (showRiskWarning && otp.riskLevel.isHighRisk) {
+        strings.riskWarningLabel(otp.riskLevel)
+    } else {
+        null
+    }
+
     val rawAccent = Color(otp.service.accentColorHex)
     val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.25f
-    val serviceAccent = if (isDarkSurface && rawAccent.luminance() < 0.22f) {
-        lerp(rawAccent, Color.White, 0.42f)
+    val serviceAccent = if (isDarkSurface && rawAccent.luminance() < 0.24f) {
+        lerp(rawAccent, Color.White, 0.44f)
     } else {
         rawAccent
     }
@@ -819,78 +927,138 @@ private fun OtpHistoryCard(
                 }
             }
 
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(34.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = strings.deleteContentDesc,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.size(20.dp)
-                )
+                if (otp.sender.isNotBlank()) {
+                    IconButton(
+                        onClick = onIgnoreSender,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsOff,
+                            contentDescription = strings.ignoreSenderAction,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = strings.deleteContentDesc,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        if (riskWarning != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            StatusPill(
+                text = riskWarning,
+                containerColor = semanticColors.warningContainer,
+                contentColor = semanticColors.onWarningContainer,
+                icon = Icons.Rounded.WarningAmber
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                OtpCodeText(
-                    code = otp.code,
-                    fontSize = 26.sp,
-                    color = if (isExpired) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Button(
-                    onClick = onCopy,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = copyButtonContainer,
-                        contentColor = copyButtonContent
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    AnimatedContent(
-                        targetState = isJustCopied,
-                        transitionSpec = {
-                            fadeIn(tween(160)) togetherWith fadeOut(tween(120))
-                        },
-                        label = "copyButtonState"
-                    ) { copied ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (copied) {
-                                    Icons.Rounded.Check
-                                } else {
-                                    Icons.Rounded.ContentCopy
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (copied) strings.copied else strings.copyCode,
-                                style = MaterialTheme.typography.labelLarge
-                            )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OtpCodeText(
+                            code = if (shouldMask) "••••••" else otp.code,
+                            fontSize = 26.sp,
+                            color = if (isExpired) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+
+                        if (maskCodes) {
+                            IconButton(
+                                onClick = { isRevealed = !isRevealed },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isRevealed) {
+                                        Icons.Rounded.VisibilityOff
+                                    } else {
+                                        Icons.Rounded.Visibility
+                                    },
+                                    contentDescription = if (isRevealed) {
+                                        strings.hideCodeContentDesc
+                                    } else {
+                                        strings.revealCodeContentDesc
+                                    },
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Button(
+                        onClick = onCopy,
+                        shape = RoundedCornerShape(19.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = copyButtonContainer,
+                            contentColor = copyButtonContent
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        modifier = Modifier.height(38.dp)
+                    ) {
+                        AnimatedContent(
+                            targetState = isJustCopied,
+                            transitionSpec = {
+                                fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                            },
+                            label = "copyButtonState"
+                        ) { copied ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (copied) {
+                                        Icons.Rounded.Check
+                                    } else {
+                                        Icons.Rounded.ContentCopy
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (copied) strings.copied else strings.copyCode,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
                         }
                     }
                 }

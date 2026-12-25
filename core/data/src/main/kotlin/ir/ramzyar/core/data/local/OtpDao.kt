@@ -37,6 +37,30 @@ interface OtpDao {
         sinceMillis: Long
     ): OtpEntity?
 
+    @Query(
+        """
+        SELECT * FROM otp_messages
+        WHERE code = :code
+          AND receivedAtMillis >= :sinceMillis
+        ORDER BY receivedAtMillis DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findRecentDuplicateByCode(
+        code: String,
+        sinceMillis: Long
+    ): OtpEntity?
+
+    @Query(
+        """
+        SELECT * FROM otp_messages
+        WHERE retainUntilMillis > :nowMillis
+        ORDER BY receivedAtMillis DESC
+        LIMIT 1
+        """
+    )
+    suspend fun getLatestActive(nowMillis: Long): OtpEntity?
+
     @Query("UPDATE otp_messages SET isCopied = 1 WHERE id = :id")
     suspend fun markCopied(id: Long)
 

@@ -22,6 +22,8 @@ data class OtpMessage(
     val service: ServiceInfo,
     val category: OtpCategory,
     val amount: String? = null,
+    val amountValueToman: Long? = null,
+    val riskLevel: OtpRiskLevel = OtpRiskLevel.NORMAL,
     val source: OtpSourceType = OtpSourceType.SMS,
     val receivedAtMillis: Long,
     val expiresAtMillis: Long,

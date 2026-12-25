@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.Flow
 interface OtpRepository {
     fun observeRecentOtps(): Flow<List<OtpMessage>>
     suspend fun saveOtp(otp: OtpMessage, ttl: HistoryTtl): Long
+    suspend fun isRecentDuplicate(code: String, nowMillis: Long = System.currentTimeMillis()): Boolean
+    suspend fun getLatestActiveOtp(nowMillis: Long = System.currentTimeMillis()): OtpMessage?
     suspend fun markCopied(id: Long)
     suspend fun deleteOtp(id: Long)
     suspend fun clearAll()

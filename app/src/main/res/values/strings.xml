@@ -3,4 +3,9 @@
     <string name="app_name">رمزیار</string>
     <string name="notification_channel_otp_name">رمزهای پویا و کدهای تایید</string>
     <string name="notification_channel_otp_desc">نمایش سریع و کپی یک‌ضرب رمزهای پیامکی</string>
+    <string name="notif_listener_label">رمزیار — خواندن کد از اعلان‌ها</string>
+    <string name="tile_toggle_label">رمزیار</string>
+    <string name="tile_copy_label">کپی آخرین رمز</string>
+    <string name="widget_label">رمزیار — آخرین رمز</string>
+    <string name="widget_desc">نمایش و کپی یک‌ضرب آخرین رمز پویا یا کد تایید</string>
 </resources>

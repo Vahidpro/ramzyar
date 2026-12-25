@@ -6,6 +6,7 @@ import ir.ramzyar.core.data.repository.OtpRepositoryImpl
 import ir.ramzyar.core.model.HistoryTtl
 import ir.ramzyar.core.model.OtpCategory
 import ir.ramzyar.core.model.OtpMessage
+import ir.ramzyar.core.model.OtpRiskLevel
 import ir.ramzyar.core.model.OtpSourceType
 import ir.ramzyar.core.model.ServiceInfo
 import ir.ramzyar.core.model.ServiceKind
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -130,9 +133,101 @@ class OtpRepositoryImplTest {
         assertEquals("654321", stored.first().code)
     }
 
+    @Test
+    fun `saveOtp deduplicates same code across SMS and Notification within 15 seconds`() = runTest {
+        val fakeDao = FakeOtpDao()
+        var currentTime = 1_000_000L
+        val repository = OtpRepositoryImpl(fakeDao, clock = { currentTime })
+
+        val smsId = repository.saveOtp(
+            sampleOtp(
+                code = "904128",
+                sender = "BankMellat",
+                source = OtpSourceType.SMS,
+                receivedAtMillis = currentTime
+            ),
+            HistoryTtl.ONE_HOUR
+        )
+
+        currentTime += 5_000L
+        assertTrue(repository.isRecentDuplicate("904128", nowMillis = currentTime))
+        assertFalse(repository.isRecentDuplicate("111222", nowMillis = currentTime))
+
+        val notifId = repository.saveOtp(
+            sampleOtp(
+                code = "904128",
+                sender = "com.google.android.apps.messaging",
+                source = OtpSourceType.NOTIFICATION,
+                receivedAtMillis = currentTime
+            ),
+            HistoryTtl.ONE_HOUR
+        )
+
+        assertEquals(smsId, notifId)
+        assertEquals(1, fakeDao.snapshot().size)
+
+        currentTime += 16_000L
+        assertFalse(repository.isRecentDuplicate("904128", nowMillis = currentTime))
+
+        val laterNotifId = repository.saveOtp(
+            sampleOtp(
+                code = "904128",
+                sender = "com.google.android.apps.messaging",
+                source = OtpSourceType.NOTIFICATION,
+                receivedAtMillis = currentTime
+            ),
+            HistoryTtl.ONE_HOUR
+        )
+
+        assertTrue(laterNotifId > smsId)
+        assertEquals(2, fakeDao.snapshot().size)
+    }
+
+    @Test
+    fun `getLatestActiveOtp returns most recent non-expired OTP with risk metadata`() = runTest {
+        val fakeDao = FakeOtpDao()
+        var currentTime = 1_000_000L
+        val repository = OtpRepositoryImpl(fakeDao, clock = { currentTime })
+
+        assertNull(repository.getLatestActiveOtp(currentTime))
+
+        repository.saveOtp(
+            sampleOtp(
+                code = "111111",
+                sender = "BankA",
+                receivedAtMillis = currentTime
+            ),
+            HistoryTtl.FIFTEEN_MINUTES
+        )
+
+        currentTime += 5_000L
+        repository.saveOtp(
+            sampleOtp(
+                code = "222222",
+                sender = "BankB",
+                amountValueToman = 7_500_000L,
+                riskLevel = OtpRiskLevel.TRANSFER_AND_HIGH_AMOUNT,
+                receivedAtMillis = currentTime
+            ),
+            HistoryTtl.ONE_HOUR
+        )
+
+        val latest = repository.getLatestActiveOtp(currentTime)
+        assertNotNull(latest)
+        assertEquals("222222", latest?.code)
+        assertEquals(7_500_000L, latest?.amountValueToman)
+        assertEquals(OtpRiskLevel.TRANSFER_AND_HIGH_AMOUNT, latest?.riskLevel)
+
+        currentTime += HistoryTtl.ONE_HOUR.durationMillis
+        assertNull(repository.getLatestActiveOtp(currentTime))
+    }
+
     private fun sampleOtp(
         code: String = "583920",
         sender: String = "Mellat",
+        source: OtpSourceType = OtpSourceType.SMS,
+        amountValueToman: Long? = 25_000L,
+        riskLevel: OtpRiskLevel = OtpRiskLevel.NORMAL,
         receivedAtMillis: Long = 1_000_000L
     ): OtpMessage = OtpMessage(
         code = code,
@@ -148,7 +243,9 @@ class OtpRepositoryImplTest {
         ),
         category = OtpCategory.DYNAMIC_PASSWORD,
         amount = "250,000 ریال",
-        source = OtpSourceType.SMS,
+        amountValueToman = amountValueToman,
+        riskLevel = riskLevel,
+        source = source,
         receivedAtMillis = receivedAtMillis,
         expiresAtMillis = receivedAtMillis + 120_000L,
         isCopied = false
@@ -183,6 +280,20 @@ class OtpRepositoryImplTest {
                     it.sender == sender &&
                     it.receivedAtMillis >= sinceMillis
             }
+            .maxByOrNull { it.receivedAtMillis }
+
+        override suspend fun findRecentDuplicateByCode(
+            code: String,
+            sinceMillis: Long
+        ): OtpEntity? = items.value
+            .filter {
+                it.code == code &&
+                    it.receivedAtMillis >= sinceMillis
+            }
+            .maxByOrNull { it.receivedAtMillis }
+
+        override suspend fun getLatestActive(nowMillis: Long): OtpEntity? = items.value
+            .filter { it.retainUntilMillis > nowMillis }
             .maxByOrNull { it.receivedAtMillis }
 
         override suspend fun markCopied(id: Long) {

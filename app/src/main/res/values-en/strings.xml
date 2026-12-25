@@ -3,4 +3,9 @@
     <string name="app_name">Ramzyar</string>
     <string name="notification_channel_otp_name">Dynamic Passwords &amp; OTPs</string>
     <string name="notification_channel_otp_desc">Instant display and one-tap copy for SMS OTP codes</string>
+    <string name="notif_listener_label">Ramzyar — Notification OTP Reader</string>
+    <string name="tile_toggle_label">Ramzyar</string>
+    <string name="tile_copy_label">Copy Last OTP</string>
+    <string name="widget_label">Ramzyar — Latest OTP</string>
+    <string name="widget_desc">View and copy your latest dynamic password or OTP in one tap</string>
 </resources>

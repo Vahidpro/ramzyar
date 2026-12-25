@@ -1,6 +1,5 @@
 package ir.ramzyar.core.designsystem.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,12 +18,10 @@ fun RamzyarCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
-    val border = BorderStroke(width = 1.dp, color = borderColor)
+    val shape = RoundedCornerShape(22.dp)
 
     if (onClick != null) {
         Surface(
@@ -34,8 +31,7 @@ fun RamzyarCard(
             color = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            border = border
+            shadowElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
@@ -51,8 +47,7 @@ fun RamzyarCard(
             color = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            border = border
+            shadowElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier

@@ -96,7 +96,7 @@ object FalsePositiveFilter {
     )
 
     private val PRECEDING_RAMZ_REGEX = Regex(
-        pattern = """رمز[\s\u200C]+$"""
+        pattern = """(?:رمز[\s\u200C]+|کارت[\s\u200C]+به[\s\u200C]+)$"""
     )
 
     fun isLikelyNonOtp(normalizedBody: String): Boolean {

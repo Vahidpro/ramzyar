@@ -5,6 +5,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import ir.ramzyar.core.model.OtpCategory
 import ir.ramzyar.core.model.OtpMessage
+import ir.ramzyar.core.model.OtpRiskLevel
 import ir.ramzyar.core.model.OtpSourceType
 import ir.ramzyar.core.model.ServiceInfo
 import ir.ramzyar.core.model.ServiceKind
@@ -30,6 +31,8 @@ data class OtpEntity(
     val serviceBadge: String,
     val category: String,
     val amount: String?,
+    val amountValueToman: Long? = null,
+    val riskLevel: String = OtpRiskLevel.NORMAL.name,
     val source: String,
     val receivedAtMillis: Long,
     val expiresAtMillis: Long,
@@ -53,6 +56,9 @@ data class OtpEntity(
         category = runCatching { OtpCategory.valueOf(category) }
             .getOrDefault(OtpCategory.GENERAL),
         amount = amount,
+        amountValueToman = amountValueToman,
+        riskLevel = runCatching { OtpRiskLevel.valueOf(riskLevel) }
+            .getOrDefault(OtpRiskLevel.NORMAL),
         source = runCatching { OtpSourceType.valueOf(source) }
             .getOrDefault(OtpSourceType.SMS),
         receivedAtMillis = receivedAtMillis,
@@ -74,6 +80,8 @@ fun OtpMessage.toEntity(retainUntilMillis: Long): OtpEntity = OtpEntity(
     serviceBadge = service.shortBadge,
     category = category.name,
     amount = amount,
+    amountValueToman = amountValueToman,
+    riskLevel = riskLevel.name,
     source = source.name,
     receivedAtMillis = receivedAtMillis,
     expiresAtMillis = expiresAtMillis,

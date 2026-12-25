@@ -14,11 +14,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ir.ramzyar.app.ui.home.HomeScreen
+import ir.ramzyar.app.ui.rules.RulesScreen
 import ir.ramzyar.app.ui.settings.SettingsScreen
 
 object RamzyarRoutes {
     const val HOME = "home"
     const val SETTINGS = "settings"
+    const val RULES = "rules"
 }
 
 @Composable
@@ -71,6 +73,19 @@ fun RamzyarNavHost(
 
         composable(route = RamzyarRoutes.SETTINGS) {
             SettingsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onOpenRules = {
+                    navController.navigate(RamzyarRoutes.RULES) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = RamzyarRoutes.RULES) {
+            RulesScreen(
                 onNavigateBack = {
                     navController.popBackStack()
                 }

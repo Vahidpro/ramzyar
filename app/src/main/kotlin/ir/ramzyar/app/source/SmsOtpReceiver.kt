@@ -9,7 +9,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import ir.ramzyar.app.coordinator.OtpPresentationCoordinator
 import ir.ramzyar.core.data.di.ApplicationScope
 import ir.ramzyar.core.model.OtpSourceType
-import ir.ramzyar.core.parser.OtpParserEngine
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -18,9 +17,6 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class SmsOtpReceiver : BroadcastReceiver() {
-
-    @Inject
-    lateinit var parserEngine: OtpParserEngine
 
     @Inject
     lateinit var coordinator: OtpPresentationCoordinator
@@ -43,15 +39,13 @@ class SmsOtpReceiver : BroadcastReceiver() {
             try {
                 for (sms in mergedMessages) {
                     if (sms.body.isBlank()) continue
-                    val parsed = parserEngine.parseRaw(
+                    coordinator.handleIncomingRaw(
                         sender = sms.sender,
                         body = sms.body,
                         receivedAtMillis = sms.timestampMillis,
-                        source = OtpSourceType.SMS
+                        source = OtpSourceType.SMS,
+                        triggerOverlay = true
                     )
-                    if (parsed != null) {
-                        coordinator.onOtpReceived(parsed, triggerOverlay = true)
-                    }
                 }
             } catch (ce: CancellationException) {
                 throw ce

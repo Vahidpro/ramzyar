@@ -76,11 +76,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease --stacktrace
 
-      - name: Verify Zero INTERNET Permission
+      - name: Verify Zero INTERNET & PACKAGE_USAGE_STATS Permissions
         run: |
           MANIFEST="app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml"
-          if grep -E '<uses-permission[^>]*android\.permission\.INTERNET' "$MANIFEST"; then
-            echo "ERROR: INTERNET permission detected in release manifest!"
+          if grep -E '<uses-permission[^>]*android\.permission\.(INTERNET|PACKAGE_USAGE_STATS)' "$MANIFEST"; then
+            echo "ERROR: Forbidden permission (INTERNET or PACKAGE_USAGE_STATS) detected in release manifest!"
             exit 1
           fi
 
