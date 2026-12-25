@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">رمزیار</string>
+    <string name="notification_channel_otp_name">رمزهای پویا و کدهای تایید</string>
+    <string name="notification_channel_otp_desc">نمایش سریع و کپی یک‌ضرب رمزهای پیامکی</string>
+</resources>

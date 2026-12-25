@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ramzyar</string>
+    <string name="notification_channel_otp_name">Dynamic Passwords &amp; OTPs</string>
+    <string name="notification_channel_otp_desc">Instant display and one-tap copy for SMS OTP codes</string>
+</resources>
